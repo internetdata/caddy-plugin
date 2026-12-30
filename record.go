@@ -1,0 +1,133 @@
+package internetdata
+
+import (
+	"net/http"
+	"strconv"
+	"strings"
+)
+
+// record is what is known of one address.
+type record struct {
+	// flags holds each signal the answer has. One it leaves out isn't in your plan or your databases, which is not
+	// the same as false.
+	flags map[string]bool
+	// hasCountry, hasASN and hasCompany are whether the answer says anything on them, whatever it says.
+	hasCountry    bool
+	country       string
+	city          string
+	hasASN        bool
+	asn           int64
+	asName        string
+	networkType   string
+	hasCompany    bool
+	company       string
+	companyDomain string
+	companyType   string
+	vpnProvider   string
+	// verifiedBot is whether a bot's operator vouches for the address, as Google does for Googlebot's, and hasBots
+	// whether the answer says so at all.
+	verifiedBot bool
+	hasBots     bool
+	// sparesLost is whether the file that names the relays or the genuine bots was there and can't be read now, so
+	// that nobody is refused for what those are too.
+	sparesLost bool
+}
+
+// proxySignals are the proxies the X-InternetData-Proxy header answers for together.
+var proxySignals = []string{"pubproxy", "resproxy", "mobproxy", "dcproxy", "ispproxy"}
+
+// dropRecord takes away every X-InternetData header a visitor sent, spelled with underscores or dots too, which some
+// servers read as dashes. That is what lets the service behind Caddy trust the ones it gets. One named in Connection
+// goes too: reverse_proxy drops the headers named there on the way to the service, so a visitor on a VPN could take its
+// mark off.
+func dropRecord(headers http.Header) {
+	for name := range headers {
+		if isRecord(name) {
+			delete(headers, name)
+		}
+	}
+	named := strings.Split(strings.Join(headers.Values("Connection"), ","), ",")
+	kept := make([]string, 0, len(named))
+	for _, name := range named {
+		if name = strings.TrimSpace(name); !isRecord(name) {
+			kept = append(kept, name)
+		}
+	}
+	if len(kept) == len(named) {
+		return
+	}
+	headers.Del("Connection")
+	if len(kept) > 0 {
+		headers.Set("Connection", strings.Join(kept, ", "))
+	}
+}
+
+func isRecord(name string) bool {
+	return strings.HasPrefix(strings.Map(dashed, strings.ToLower(name)), "x-internetdata")
+}
+
+// dashed takes any mark for a dash, since a server may: PHP reads an underscore and a dot as one, and lighttpd every mark.
+func dashed(r rune) rune {
+	if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+		return r
+	}
+	return '-'
+}
+
+// values are a header for each thing that is known, and none for the rest.
+func (r *record) values(matched []string) map[string]string {
+	known := map[string]string{}
+	set := func(name, value string) {
+		if value != "" {
+			known[name] = printable(value)
+		}
+	}
+	set("X-InternetData-Country", r.country)
+	set("X-InternetData-City", r.city)
+	if r.asn > 0 {
+		set("X-InternetData-ASN", strconv.FormatInt(r.asn, 10))
+	}
+	set("X-InternetData-AS-Name", r.asName)
+	set("X-InternetData-Network-Type", r.networkType)
+	set("X-InternetData-Company", r.company)
+	set("X-InternetData-Company-Domain", r.companyDomain)
+	set("X-InternetData-Company-Type", r.companyType)
+	set("X-InternetData-VPN", r.oneOrZero("vpn"))
+	set("X-InternetData-VPN-Provider", r.vpnProvider)
+	set("X-InternetData-Proxy", r.oneOrZero(proxySignals...))
+	set("X-InternetData-Tor", r.oneOrZero("tor"))
+	set("X-InternetData-Relay", r.oneOrZero("relay"))
+	set("X-InternetData-Hosting", r.oneOrZero("hosting"))
+	set("X-InternetData-Matched", strings.Join(matched, ","))
+	return known
+}
+
+// placeholder is the name a header's value has in a Caddyfile: http.internetdata.as_name.
+func placeholder(header string) string {
+	name := strings.TrimPrefix(strings.ToLower(header), "x-internetdata-")
+	return "http.internetdata." + strings.ReplaceAll(name, "-", "_")
+}
+
+// printable is a value with no control character, which would fail the whole request.
+func printable(value string) string {
+	return strings.Map(func(letter rune) rune {
+		if letter < ' ' || letter == 0x7f {
+			return ' '
+		}
+		return letter
+	}, value)
+}
+
+// oneOrZero is 1 where any of the signals holds, 0 where none of those known does, and empty where none is known.
+func (r *record) oneOrZero(signals ...string) string {
+	value := ""
+	for _, signal := range signals {
+		if holds, known := r.flags[signal]; known {
+			if holds {
+				return "1"
+			}
+			value = "0"
+		}
+	}
+	return value
+}
