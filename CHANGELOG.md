@@ -1,3 +1,11 @@
 # Changelog
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
+
+## 1.0.0 - 2026-12-30
+
+### Features
+
+- Look every visitor up in Caddy with the `internetdata` directive, by the API or from MMDB databases on the server, and hand your app their country, network and company in request headers and placeholders ([`4f55a60`](https://github.com/internetdata/caddy-plugin/commit/4f55a60f8462f127d34d4e75cc7630ebe55f4cc8))
+- Refuse visitors by country, network, company, or because they come through Tor, a VPN or a proxy, with a page of ours, your `handle_errors`, or a line in the log alone ([`4f55a60`](https://github.com/internetdata/caddy-plugin/commit/4f55a60f8462f127d34d4e75cc7630ebe55f4cc8))
+- Leave requests out with `skip` and any of Caddy's request matchers ([`4f55a60`](https://github.com/internetdata/caddy-plugin/commit/4f55a60f8462f127d34d4e75cc7630ebe55f4cc8), [`e0d8ed3`](https://github.com/internetdata/caddy-plugin/commit/e0d8ed3e8fc30f0d642c87bfd07d7f03cdda107c))
