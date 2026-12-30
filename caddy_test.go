@@ -268,12 +268,18 @@ func TestCaddySkips(t *testing.T) {
 		}
 		skip client_ip 185.65.135.0/24
 		skip path *.css
+		skip expression {path}.endsWith(".js")
+		skip {
+			path /open/*
+			not path /open/admin/*
+		}
 		skip header X-Token secret
 	}
 	rewrite /webhooks/* /index.php
 	respond {http.request.header.X-InternetData-Country}.`, a.URL))
 	for path, want := range map[string]int{"/webhooks/a": 200, "/health": 200, "/": 403, "/forms/a": 403, "/webhooks/..%2Fadmin": 403,
-		"/webhooks/%252e%252e/admin": 403, "/healthy": 403, "/a.css": 200, "/webhooks/a;v=1": 200, "/webhooks/a%23b": 200, "/50%25.css": 200, "/admin;x.css": 403,
+		"/webhooks/%252e%252e/admin": 403, "/healthy": 403, "/a.css": 200, "/webhooks/a;v=1": 200, "/webhooks/a%23b": 200, "/50%25.css": 403, "/caf%C3%A9.css": 200, "/open/a": 200, "/open/admin;x/a": 403, "/a.js": 200, "/admin;x.js": 403,
+		"/admin%25253Bx.css": 403, "/admin%25u003Bx.css": 403, "/admin%EF%BC%9Bx.css": 403, "/admin;x.css": 403,
 		"/admin%3Bx.css": 403, "/admin%253Bx.css": 403, "/admin%00.css": 403, "/admin%3F.css": 403} {
 		got := r.get(path, "X-Forwarded-For", "185.65.134.1", "X-InternetData-Country", "US")
 		if got.status != want || (want == 200 && got.body != ".") {

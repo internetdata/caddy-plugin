@@ -321,8 +321,12 @@ func TestLookupsRestInAnOutage(t *testing.T) {
 	for _, ip := range []string{"45.33.33.1", "45.33.33.2", "45.33.33.3", "45.33.33.4"} {
 		ask(ip, "unauthorized")
 	}
-	if a.count() != 15 {
-		t.Errorf("asked %d times, want 15: a key the API refuses is no outage", a.count())
+	a.status = 408
+	for _, ip := range []string{"45.33.35.1", "45.33.35.2", "45.33.35.3", "45.33.35.4"} {
+		ask(ip, "server_error")
+	}
+	if a.count() != 18 {
+		t.Errorf("asked %d times, want 18: a key the API refuses is no outage", a.count())
 	}
 }
 
@@ -378,6 +382,7 @@ func TestWhoIsNotLookedUp(t *testing.T) {
 		"/health/%25u00c0%25u00c0%25u00ae%25u00c0%25u00c0%25u00ae/admin", "/health/..%E9admin",
 		"/health/.%80.%E9admin", "/health/%80..%E9admin", "/health/..%80admin",
 		"/health/%25u00c0%25ud841%25u00ae%25u00c0%25ud841%25u00ae/admin", "/health/%25u00c0%25u00ae%25u00c0%25u00ae%25ud841x",
+		"/health/%E9.%E9.%FFadmin",
 		"/health/.%C2.%E9admin", "/health/%E9..%E9admin", "/health/.%E2%80.%E9admin", "/health/%80.%80.%E9admin",
 		"/health/.%25ud841%25udc41./admin", "/health/..%25ud83d%25ude00admin",
 		"/health/%25u00c0%25ud841%25udc41%25u00ae%25u00c0%25ud841%25udc41%25u00ae/admin",

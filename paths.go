@@ -1,7 +1,6 @@
 package internetdata
 
 import (
-	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -10,19 +9,10 @@ import (
 	"unicode/utf8"
 )
 
-// short is what a server behind can end a path at, or a part of it, and as it reads encoded twice: /admin;x.css is /admin to
-// Tomcat, though it ends in .css.
-var short = regexp.MustCompile(`(?i)[;?#\x00-\x1f\x7f]|%(?:3b|3f|23|[01][0-9a-f]|7f)`)
-
-// shortened is a request with its path as far as such a server reads it, or nil where every server reads the whole.
-func shortened(req *http.Request) *http.Request {
-	at := short.FindStringIndex(req.URL.Path)
-	if at == nil {
-		return nil
-	}
-	cut := *req
-	cut.URL = &url.URL{Path: req.URL.Path[:at[0]], RawQuery: req.URL.RawQuery}
-	return &cut
+// written is whether every server reads a path as it stands: nothing in it is encoded still, looks like another character, or
+// ends a path or a part of one, as the semicolon in /admin;x.css does to Tomcat.
+func written(path string) bool {
+	return settled(path) && !strings.ContainsAny(path, ";?#")
 }
 
 // The patterns below read a path with each byte as a character of its own, as latin1 gives it.
@@ -56,18 +46,20 @@ var letters = regexp.MustCompile(strings.ReplaceAll(letter, "N", `\x00*`))
 // strays are those characters written whole, and each byte that is part of none.
 var strays = regexp.MustCompile(strings.ReplaceAll(letter, "N", "") + `|[\x{80}-\x{ff}]`)
 
-// What a stray byte is marked as, by its kind: a first byte of a character, a later one, and half of a character past U+FFFF.
+// What a stray byte is marked as, by its kind: a first byte of a character, a later one, half of a character past U+FFFF, and
+// one that no character starts with any more.
 const (
 	firstMark = "\u0100"
 	laterMark = "\u0101"
 	halfMark  = "\u0102"
+	wasteMark = "\u0103"
 )
 
 // cutStep is a step up with a stray byte behind it, which a server may read the path no further than. The kinds are told
 // apart since .\x80.\xe9 may lose the one between its dots and end at the other.
-var cutStep = regexp.MustCompile(`(^|[/\\])([\x00\x{100}-\x{102}]*)\.([\x00\x{100}-\x{102}]*)\.\x00*([\x{100}-\x{102}])`)
+var cutStep = regexp.MustCompile(`(^|[/\\])([\x00\x{100}-\x{103}]*)\.([\x00\x{100}-\x{103}]*)\.\x00*([\x{100}-\x{103}])`)
 
-var marks = strings.NewReplacer(firstMark, "", laterMark, "", halfMark, "")
+var marks = strings.NewReplacer(firstMark, "", laterMark, "", halfMark, "", wasteMark, "")
 
 // overlong is ASCII in more bytes of UTF-8 than it takes, %c0%ae, as a server reads it that checks neither the length nor
 // that the later bytes are later bytes: %e0%40%ae is a dot too.
@@ -375,6 +367,9 @@ func orMarked(found string) string {
 	}
 	if found < "\u00c0" {
 		return laterMark
+	}
+	if found >= "\u00f5" {
+		return wasteMark
 	}
 	return firstMark
 }

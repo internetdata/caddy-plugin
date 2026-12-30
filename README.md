@@ -113,6 +113,8 @@ One that isn't known is empty.
 
 In Caddy's JSON the handler is `internetdata`, with the same names. There, `skip` is a list of matcher sets, `timeout` and `cache_ttl` are durations, and the two that are off take `true`.
 
+The directive also runs before `header`, so a refusal goes out without the headers you set there. With `action error`, set them in `handle_errors`.
+
 ### Leave requests out
 
 Each `skip` line takes matchers, and a request that fits any one line isn't looked up:
@@ -126,7 +128,7 @@ internetdata {
 }
 ```
 
-The directive runs before `redir`, `rewrite` and `try_files`, so a path here is the one the visitor asked for. A path that a server behind Caddy could read as another one, such as `/webhooks/..%252fadmin` or `/admin;x.css`, is looked up all the same. Name paths from their start where you can: `*.css` also fits `/index.php/x.css`, which many servers answer as `/index.php`.
+The directive runs before `redir`, `rewrite` and `try_files`, so a path here is the one the visitor asked for. A path that a server behind Caddy could read as another one, such as `/webhooks/..%252fadmin`, is looked up all the same. By an ending such as `*.css`, a `path_regexp`, a `not` or an `expression`, only a path written plainly is left out, so `/admin;x.css` and `/50%25.css` are looked up. Name paths from their start where you can: `*.css` also fits `/index.php/x.css`, which many servers answer as `/index.php`.
 
 ## Signals
 

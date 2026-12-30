@@ -3,6 +3,7 @@
 package internetdata
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -82,11 +83,19 @@ type source interface {
 // configuration changes, the new ones before the old ones go, so the answers outlast that.
 var sources = caddy.NewUsagePool()
 
-// skipSet is one skip line, and whether it reads the path.
+// skipSet is one skip line, and how it reads the path.
 type skipSet struct {
-	match  caddyhttp.MatcherSet
-	byPath bool
+	match caddyhttp.MatcherSet
+	path  int
 }
+
+const (
+	noPath = iota
+	// under is by where the path begins, such as /webhooks/*, or by the whole of it.
+	under
+	// within is by anything else in it, such as *.css.
+	within
+)
 
 // pathless are Caddy's matchers that never read the path. Any other, such as not or expression, may.
 var pathless = []string{"client_ip", "remote_ip", "host", "method", "header", "header_regexp", "query", "protocol"}
@@ -135,10 +144,10 @@ func (h *Handler) Provision(ctx caddy.Context) error {
 
 func (h *Handler) provisionSkip(ctx caddy.Context) error {
 	// Read before they are loaded, which empties them.
-	byPath := make([]bool, len(h.SkipRaw))
+	paths := make([]int, len(h.SkipRaw))
 	for i, set := range h.SkipRaw {
-		for name := range set {
-			byPath[i] = byPath[i] || !slices.Contains(pathless, name)
+		for name, settings := range set {
+			paths[i] = max(paths[i], readsPath(name, settings))
 		}
 	}
 	loaded, err := ctx.LoadModule(h, "SkipRaw")
@@ -150,9 +159,25 @@ func (h *Handler) provisionSkip(ctx caddy.Context) error {
 		return fmt.Errorf("skip: %w", err)
 	}
 	for i, set := range sets {
-		h.skip = append(h.skip, skipSet{match: set, byPath: byPath[i]})
+		h.skip = append(h.skip, skipSet{match: set, path: paths[i]})
 	}
 	return nil
+}
+
+func readsPath(matcher string, settings json.RawMessage) int {
+	if slices.Contains(pathless, matcher) {
+		return noPath
+	}
+	var patterns []string
+	if matcher != "path" || json.Unmarshal(settings, &patterns) != nil {
+		return within
+	}
+	for _, pattern := range patterns {
+		if !strings.HasPrefix(pattern, "/") || strings.ContainsAny(strings.TrimSuffix(pattern, "*"), "*?[{%") {
+			return within
+		}
+	}
+	return under
 }
 
 func (h *Handler) provisionSource() error {
@@ -284,17 +309,8 @@ func (h *Handler) skipped(req *http.Request) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		// A path the server behind can read as leading elsewhere isn't the one the matcher read.
-		if matches && set.byPath {
-			if matches = !evasive(req.URL); matches {
-				if cut := shortened(req); cut != nil {
-					if matches, err = set.match.MatchWithError(cut); err != nil {
-						return false, err
-					}
-				}
-			}
-		}
-		if matches {
+		// A path the server behind can read as another isn't the one the matcher read.
+		if matches && (set.path == noPath || !evasive(req.URL)) && (set.path != within || written(req.URL.Path)) {
 			return true, nil
 		}
 	}
