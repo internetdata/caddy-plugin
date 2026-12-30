@@ -126,7 +126,6 @@ func TestCaddyTellsTheSiteWhoTheVisitorIs(t *testing.T) {
 		api_key {env.INTERNETDATA_TEST_KEY}
 		base_url %s
 	}
-	header X-Seen "{http.internetdata.country} {http.internetdata.as_name}"
 	rewrite /old /new
 	reverse_proxy %s`, a.URL, strings.TrimPrefix(site.URL, "http://")))
 	got := r.get("/old", "X-Forwarded-For", "185.65.134.1", "X-InternetData-Country", "US", "X_InternetData_VPN", "0",
@@ -147,6 +146,46 @@ func TestCaddyTellsTheSiteWhoTheVisitorIs(t *testing.T) {
 	r.get("/old", "X-Forwarded-For", "185.65.134.1")
 	if a.count() != 1 {
 		t.Errorf("one address took %d lookups", a.count())
+	}
+}
+
+func TestPlaceholders(t *testing.T) {
+	a := newAPI(t, paid)
+	r := run(t, strict, fmt.Sprintf(`	internetdata {
+		api_key k
+		base_url %s
+		no_headers
+	}
+	header X-Seen "{http.internetdata.as_name}{http.internetdata.error}"
+	log
+	log_append country {http.internetdata.country}
+	@dutch {
+		path /redir
+		vars {http.internetdata.country} NL
+	}
+	redir @dutch https://nl.example.com{uri}
+	respond "{http.internetdata.vpn_provider}{http.request.header.X-InternetData-Country}"`, a.URL))
+	req, err := http.NewRequest(http.MethodGet, r.base+"/redir", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Forwarded-For", "185.65.134.1")
+	res, err := http.DefaultTransport.RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if to := res.Header.Get("Location"); to != "https://nl.example.com/redir" || res.Header.Get("X-Seen") != "31173 Services AB" {
+		t.Errorf("answered %d to %q, X-Seen %q", res.StatusCode, to, res.Header.Get("X-Seen"))
+	}
+	if got := r.get("/", "X-Forwarded-For", "185.65.134.1"); got.body != "mullvad" {
+		t.Errorf("with no_headers, answered %q", got.body)
+	}
+	if got := r.get("/", "X-Forwarded-For", "10.1.1.1"); got.body != "" {
+		t.Errorf("for an address that isn't looked up, answered %q", got.body)
+	}
+	if said := r.logged(`"country":"NL"`); said != 2 {
+		t.Errorf("the access log names the country %d times, want 2", said)
 	}
 }
 
@@ -176,6 +215,46 @@ func TestCaddyRefuses(t *testing.T) {
 	}
 }
 
+func TestCaddyRefusesWhomItCannotLookUp(t *testing.T) {
+	a := newAPI(t, paid)
+	a.status = 503
+	r := run(t, strict, fmt.Sprintf("\tinternetdata {\n\t\tapi_key k\n\t\tbase_url %s\n\t\tfail_closed\n\t\taction error\n\t}\n"+
+		"\trespond site\n\thandle_errors {\n\t\trespond \"no: {http.internetdata.error}\"\n\t}", a.URL))
+	if got := r.get("/", "X-Forwarded-For", "185.65.134.1"); got.status != 403 || got.body != "no: server_error" {
+		t.Errorf("answered %d %s", got.status, got.body)
+	}
+}
+
+// A request can bring fields behind its body, announced or not.
+func TestAForgedTrailer(t *testing.T) {
+	a := newAPI(t, paid)
+	seen := make(chan http.Header, 1)
+	site := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) {
+		_, _ = io.Copy(io.Discard, req.Body)
+		seen <- req.Trailer
+	}))
+	defer site.Close()
+	r := run(t, strict, fmt.Sprintf("\tinternetdata {\n\t\tapi_key k\n\t\tbase_url %s\n\t}\n\treverse_proxy %s", a.URL,
+		strings.TrimPrefix(site.URL, "http://")))
+	for _, announced := range []string{"X-InternetData-Tor, X-Mine", "X-Mine"} {
+		connection, err := net.Dial("tcp", strings.TrimPrefix(r.base, "http://"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = fmt.Fprintf(connection, "POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\nTrailer: %s\r\n\r\n"+
+			"2\r\nhi\r\n0\r\nX-InternetData-Tor: 0\r\nX_InternetData_VPN: 0\r\nX-Mine: 1\r\n\r\n", announced)
+		select {
+		case trailer := <-seen:
+			if len(trailer) != 1 || trailer.Get("X-Mine") != "1" {
+				t.Errorf("announcing %s, the site got %v", announced, trailer)
+			}
+		case <-time.After(5 * time.Second):
+			t.Error("the site got no request")
+		}
+		_ = connection.Close()
+	}
+}
+
 func TestCaddySkips(t *testing.T) {
 	a := newAPI(t, paid)
 	r := run(t, strict, fmt.Sprintf(`	internetdata {
@@ -188,15 +267,21 @@ func TestCaddySkips(t *testing.T) {
 			path /forms/*
 		}
 		skip client_ip 185.65.135.0/24
+		skip path *.css
+		skip header X-Token secret
 	}
 	rewrite /webhooks/* /index.php
 	respond {http.request.header.X-InternetData-Country}.`, a.URL))
 	for path, want := range map[string]int{"/webhooks/a": 200, "/health": 200, "/": 403, "/forms/a": 403, "/webhooks/..%2Fadmin": 403,
-		"/webhooks/%252e%252e/admin": 403, "/healthy": 403} {
+		"/webhooks/%252e%252e/admin": 403, "/healthy": 403, "/a.css": 200, "/webhooks/a;v=1": 200, "/webhooks/a%23b": 200, "/50%25.css": 200, "/admin;x.css": 403,
+		"/admin%3Bx.css": 403, "/admin%253Bx.css": 403, "/admin%00.css": 403, "/admin%3F.css": 403} {
 		got := r.get(path, "X-Forwarded-For", "185.65.134.1", "X-InternetData-Country", "US")
 		if got.status != want || (want == 200 && got.body != ".") {
 			t.Errorf("%s answered %d %s, want %d", path, got.status, got.body, want)
 		}
+	}
+	if got := r.get("/api/a%2Fb", "X-Forwarded-For", "185.65.134.1", "X-Token", "secret"); got.status != 200 {
+		t.Errorf("a skipped header answered %d on a path with an encoded slash", got.status)
 	}
 	if got := r.get("/", "X-Forwarded-For", "185.65.135.9"); got.status != 200 {
 		t.Errorf("a skipped address answered %d", got.status)

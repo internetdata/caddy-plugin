@@ -1,6 +1,7 @@
 package internetdata
 
 import (
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -62,6 +63,38 @@ func dropRecord(headers http.Header) {
 	}
 }
 
+// dropTrailers takes the visitor's copies out of the fields a request can bring behind its body, which reverse_proxy hands on
+// too. One that the request didn't announce only shows once the body is read.
+func dropTrailers(req *http.Request) {
+	if req.Body == nil || len(req.Trailer) == 0 {
+		return
+	}
+	body := &trailedBody{ReadCloser: req.Body, trailer: req.Trailer}
+	body.drop()
+	req.Body = body
+}
+
+type trailedBody struct {
+	io.ReadCloser
+	trailer http.Header
+}
+
+func (b *trailedBody) Read(into []byte) (int, error) {
+	n, err := b.ReadCloser.Read(into)
+	if err != nil {
+		b.drop()
+	}
+	return n, err
+}
+
+func (b *trailedBody) drop() {
+	for name := range b.trailer {
+		if isRecord(name) {
+			delete(b.trailer, name)
+		}
+	}
+}
+
 func isRecord(name string) bool {
 	return strings.HasPrefix(strings.Map(dashed, strings.ToLower(name)), "x-internetdata")
 }
@@ -72,6 +105,14 @@ func dashed(r rune) rune {
 		return r
 	}
 	return '-'
+}
+
+// names are every header the module sets.
+var names = []string{
+	"X-InternetData-Country", "X-InternetData-City", "X-InternetData-ASN", "X-InternetData-AS-Name",
+	"X-InternetData-Network-Type", "X-InternetData-Company", "X-InternetData-Company-Domain", "X-InternetData-Company-Type",
+	"X-InternetData-VPN", "X-InternetData-VPN-Provider", "X-InternetData-Proxy", "X-InternetData-Tor", "X-InternetData-Relay",
+	"X-InternetData-Hosting", "X-InternetData-Matched", "X-InternetData-Error",
 }
 
 // values are a header for each thing that is known, and none for the rest.

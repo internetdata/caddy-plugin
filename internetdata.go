@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -22,8 +23,9 @@ const userAgent = "internetdata-caddy/1.0.0"
 func init() {
 	caddy.RegisterModule(Handler{})
 	httpcaddyfile.RegisterHandlerDirective("internetdata", parseCaddyfile)
-	// Ahead of whatever changes the path, so that skip reads it as the visitor sent it.
-	httpcaddyfile.RegisterDirectiveOrder("internetdata", httpcaddyfile.Before, "redir")
+	// Ahead of whatever changes the path, so that skip reads it as the visitor sent it, and of header, which can then use the
+	// placeholders.
+	httpcaddyfile.RegisterDirectiveOrder("internetdata", httpcaddyfile.Before, "header")
 }
 
 // Handler looks up each visitor's IP address with InternetData, by its API or in its MMDB databases on this server. It sets
@@ -86,6 +88,9 @@ type skipSet struct {
 	byPath bool
 }
 
+// pathless are Caddy's matchers that never read the path. Any other, such as not or expression, may.
+var pathless = []string{"client_ip", "remote_ip", "host", "method", "header", "header_regexp", "query", "protocol"}
+
 // CaddyModule returns the Caddy module information.
 func (Handler) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "http.handlers.internetdata", New: func() caddy.Module { return new(Handler) }}
@@ -133,7 +138,7 @@ func (h *Handler) provisionSkip(ctx caddy.Context) error {
 	byPath := make([]bool, len(h.SkipRaw))
 	for i, set := range h.SkipRaw {
 		for name := range set {
-			byPath[i] = byPath[i] || (name != "client_ip" && name != "remote_ip")
+			byPath[i] = byPath[i] || !slices.Contains(pathless, name)
 		}
 	}
 	loaded, err := ctx.LoadModule(h, "SkipRaw")
@@ -199,6 +204,8 @@ func (h *Handler) Cleanup() error {
 
 func (h *Handler) ServeHTTP(rw http.ResponseWriter, req *http.Request, next caddyhttp.Handler) error {
 	dropRecord(req.Header)
+	dropTrailers(req)
+	h.tellNothing(req)
 	from := visitor(req)
 	if from.writable {
 		h.logger.warnOnce("writable", "Caddy takes the first address in X-Forwarded-For, which a visitor can write: add "+
@@ -227,10 +234,10 @@ func (h *Handler) ServeHTTP(rw http.ResponseWriter, req *http.Request, next cadd
 	found, err := h.source.lookup(ip)
 	if err != nil {
 		h.logger.failure(err)
+		h.tell(req, map[string]string{"X-InternetData-Error": errorKind(err)})
 		if h.FailClosed && h.Action != "log" {
 			return h.refuse(rw, req, ip, []string{"unavailable"})
 		}
-		h.tell(req, map[string]string{"X-InternetData-Error": errorKind(err)})
 	} else {
 		h.rules.warn(found, h.logger)
 	}
@@ -247,6 +254,15 @@ func (h *Handler) ServeHTTP(rw http.ResponseWriter, req *http.Request, next cadd
 		}
 	}
 	return next.ServeHTTP(rw, req)
+}
+
+// tellNothing makes each placeholder empty, since Caddy writes one it doesn't know out as it stands.
+func (h *Handler) tellNothing(req *http.Request) {
+	if replacer, _ := req.Context().Value(caddy.ReplacerCtxKey).(*caddy.Replacer); replacer != nil {
+		for _, name := range names {
+			replacer.Set(placeholder(name), "")
+		}
+	}
 }
 
 // tell sets a header for the site, and a placeholder for the rest of the Caddyfile, for each thing that is known.
@@ -269,7 +285,16 @@ func (h *Handler) skipped(req *http.Request) (bool, error) {
 			return false, err
 		}
 		// A path the server behind can read as leading elsewhere isn't the one the matcher read.
-		if matches && !(set.byPath && evasive(req.URL)) {
+		if matches && set.byPath {
+			if matches = !evasive(req.URL); matches {
+				if cut := shortened(req); cut != nil {
+					if matches, err = set.match.MatchWithError(cut); err != nil {
+						return false, err
+					}
+				}
+			}
+		}
+		if matches {
 			return true, nil
 		}
 	}

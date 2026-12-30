@@ -1,6 +1,7 @@
 package internetdata
 
 import (
+	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -8,6 +9,21 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 )
+
+// short is what a server behind can end a path at, or a part of it, and as it reads encoded twice: /admin;x.css is /admin to
+// Tomcat, though it ends in .css.
+var short = regexp.MustCompile(`(?i)[;?#\x00-\x1f\x7f]|%(?:3b|3f|23|[01][0-9a-f]|7f)`)
+
+// shortened is a request with its path as far as such a server reads it, or nil where every server reads the whole.
+func shortened(req *http.Request) *http.Request {
+	at := short.FindStringIndex(req.URL.Path)
+	if at == nil {
+		return nil
+	}
+	cut := *req
+	cut.URL = &url.URL{Path: req.URL.Path[:at[0]], RawQuery: req.URL.RawQuery}
+	return &cut
+}
 
 // The patterns below read a path with each byte as a character of its own, as latin1 gives it.
 

@@ -313,12 +313,16 @@ func TestLookupsRestInAnOutage(t *testing.T) {
 	a.status = 200
 	c.until = time.Now()
 	ask("45.33.32.9", "")
+	a.status = 404
+	for _, ip := range []string{"45.33.34.1", "45.33.34.2", "45.33.34.3", "45.33.34.4"} {
+		ask(ip, "not_answered")
+	}
 	a.status = 401
 	for _, ip := range []string{"45.33.33.1", "45.33.33.2", "45.33.33.3", "45.33.33.4"} {
 		ask(ip, "unauthorized")
 	}
-	if a.count() != 11 {
-		t.Errorf("asked %d times, want 11: a key the API refuses is no outage", a.count())
+	if a.count() != 15 {
+		t.Errorf("asked %d times, want 15: a key the API refuses is no outage", a.count())
 	}
 }
 

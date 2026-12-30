@@ -81,11 +81,15 @@ Your app gets a header for each thing that is known, and none for what isn't. Th
 | `X-InternetData-Matched` | `{http.internetdata.matched}` | `vpn,country` | The rules this visitor matched, when `action` is `log` |
 | `X-InternetData-Error` | `{http.internetdata.error}` | `quota_exceeded` | Why a lookup failed |
 
-The placeholders work in whatever Caddy runs after the directive, such as `header`, `respond`, `reverse_proxy` and `log_append`:
+The placeholders work in the directives that run after this one, `header`, `redir`, `respond` and `reverse_proxy` among them, in their matchers, and in `log_append`:
 
 ```caddyfile
+@dutch vars {http.internetdata.country} NL
+redir @dutch https://nl.example.com{uri}
 log_append country {http.internetdata.country}
 ```
+
+One that isn't known is empty.
 
 ## Settings
 
@@ -122,7 +126,7 @@ internetdata {
 }
 ```
 
-The directive runs before `redir`, `rewrite` and `try_files`, so a path here is the one the visitor asked for. A path that a server behind Caddy could read as leading somewhere else, such as `/webhooks/..%252fadmin`, is looked up all the same.
+The directive runs before `redir`, `rewrite` and `try_files`, so a path here is the one the visitor asked for. A path that a server behind Caddy could read as another one, such as `/webhooks/..%252fadmin` or `/admin;x.css`, is looked up all the same. Name paths from their start where you can: `*.css` also fits `/index.php/x.css`, which many servers answer as `/index.php`.
 
 ## Signals
 

@@ -123,6 +123,10 @@ func refused(res *http.Response) error {
 	case res.StatusCode == http.StatusTooManyRequests:
 		return &lookupError{kind: "rate_limited", message: "too many lookups at once"}
 	}
+	// Said of this one address, so it's no outage, which stops the lookups of everybody.
+	if res.StatusCode >= 400 && res.StatusCode < 500 {
+		return &lookupError{kind: "not_answered", message: "the API answered " + res.Status + " for this address"}
+	}
 	return &lookupError{kind: "server_error", message: "the API answered " + res.Status}
 }
 
