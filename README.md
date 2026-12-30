@@ -13,7 +13,7 @@ Lookups go to the InternetData API. If you'd rather no visitor's address left th
 2. Build Caddy with the module, using [xcaddy](https://github.com/caddyserver/xcaddy):
 
 ```bash
-xcaddy build --with github.com/internetdata/caddy-plugin@v1.0.0
+xcaddy build --with github.com/internetdata/caddy-plugin@v1.0.1
 ```
 
 3. Add the directive to a site:
@@ -37,7 +37,7 @@ With no rules, it refuses no one and only tells your app who each visitor is.
 
 ```dockerfile
 FROM caddy:2.11.9-builder AS builder
-RUN xcaddy build v2.11.9 --with github.com/internetdata/caddy-plugin@v1.0.0
+RUN xcaddy build v2.11.9 --with github.com/internetdata/caddy-plugin@v1.0.1
 
 FROM caddy:2.11.9
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy

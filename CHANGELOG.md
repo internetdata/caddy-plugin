@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.1 - 2026-12-30
+
+### Fixes
+
+- Look up more paths that a server can read as others than `skip` meant, such as `/webhooks/.%C2.%E9admin`, or `/admin%253Bx.css` under `*.css` ([`13ee29c`](https://github.com/internetdata/caddy-plugin/commit/13ee29cf78c5efcf771be4edc1e660efb206dd89), [`c5b7bfe`](https://github.com/internetdata/caddy-plugin/commit/c5b7bfe7a02a646f60eb73888ef4a59faf55a294))
+- Skip files whose initials are accents in an old encoding, such as `%8A.%8A.%8Akoda.pdf` ([`13ee29c`](https://github.com/internetdata/caddy-plugin/commit/13ee29cf78c5efcf771be4edc1e660efb206dd89))
+- Rest lookups when a gateway in front of the API times out with a `408` ([`c5b7bfe`](https://github.com/internetdata/caddy-plugin/commit/c5b7bfe7a02a646f60eb73888ef4a59faf55a294))
+
 ## 1.0.0 - 2026-12-30
 
 ### Features
