@@ -19,7 +19,7 @@ import (
 	"go.uber.org/zap"
 )
 
-const userAgent = "internetdata-caddy/1.0.2"
+const userAgent = "internetdata-caddy/1.0.3"
 
 func init() {
 	caddy.RegisterModule(Handler{})
@@ -173,7 +173,8 @@ func readsPath(matcher string, settings json.RawMessage) int {
 		return within
 	}
 	for _, pattern := range patterns {
-		if !strings.HasPrefix(pattern, "/") || strings.ContainsAny(strings.TrimSuffix(pattern, "*"), "*?[{%") {
+		prefix := strings.TrimSuffix(pattern, "*")
+		if !strings.HasPrefix(prefix, "/") || strings.HasSuffix(prefix, ".") || strings.ContainsAny(prefix, "*?[{%") {
 			return within
 		}
 	}
@@ -327,7 +328,7 @@ func (h *Handler) skipped(req *http.Request) (bool, error) {
 func routesByHeader(headers http.Header) bool {
 	for name := range headers {
 		switch strings.Map(dashed, strings.ToLower(name)) {
-		case "x-original-url", "x-rewrite-url":
+		case "x-original-url", "x-rewrite-url", "script-name", "path-info":
 			return true
 		}
 	}

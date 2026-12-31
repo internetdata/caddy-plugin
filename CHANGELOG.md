@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.3 - 2026-12-31
+
+### Fixes
+
+- Check the visitor when a header can send a request for an allowed path to a different page. An address you allowed still gets through ([`deba699`](https://github.com/internetdata/caddy-plugin/commit/deba699a0d25e76e771e59b2e00091146476d602))
+- Check more paths that can leave an allowed directory and leave file names with a dot beside an emoji alone ([`deba699`](https://github.com/internetdata/caddy-plugin/commit/deba699a0d25e76e771e59b2e00091146476d602))
+
 ## 1.0.2 - 2026-12-31
 
 ### Fixes

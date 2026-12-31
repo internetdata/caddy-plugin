@@ -47,24 +47,28 @@ var letters = regexp.MustCompile(strings.ReplaceAll(letter, "N", `\x00*`))
 var strays = regexp.MustCompile(strings.ReplaceAll(letter, "N", "") + `|[\x{80}-\x{ff}]`)
 
 // What a stray byte is marked as, by its kind: a first byte of a character, a later one, half of a character past U+FFFF,
-// one that no character starts with any more, and one that none ever did.
+// a four-byte lead above the Unicode limit, a retired five- or six-byte lead, or a byte that never started a character.
 const (
-	firstMark = "\u0100"
-	laterMark = "\u0101"
-	halfMark  = "\u0102"
-	oldMark   = "\u0103"
-	wasteMark = "\u0104"
+	firstMark   = "\u0100"
+	laterMark   = "\u0101"
+	halfMark    = "\u0102"
+	oldMark     = "\u0103"
+	wasteMark   = "\u0104"
+	tooHighMark = "\u0105"
 )
 
 // cutStep is a step up with a stray byte behind it, which a server may read the path no further than. The kinds are told
 // apart since .\x80.\xe9 may lose the one between its dots and end at the other.
-var cutStep = regexp.MustCompile(`(^|[/\\])([\x00\x{100}-\x{104}]*)\.([\x00\x{100}-\x{104}]*)\.\x00*([\x{100}-\x{104}])`)
+var cutStep = regexp.MustCompile(`(^|[/\\])([\x00\x{100}-\x{105}]*)\.([\x00\x{100}-\x{105}]*)\.\x00*([\x{100}-\x{105}])`)
 
-var marks = strings.NewReplacer(firstMark, "", laterMark, "", halfMark, "", oldMark, "", wasteMark, "")
+var marks = strings.NewReplacer(firstMark, "", laterMark, "", halfMark, "", oldMark, "", wasteMark, "", tooHighMark, "")
 
 // overlong is ASCII in more bytes of UTF-8 than it takes, %c0%ae, as a server reads it that checks neither the length nor
 // that the later bytes are later bytes: %e0%40%ae is a dot too.
 var overlong = overlongTo(`\x00*[\x00@\x{80}\x{c0}]`, `\x00*([\x00\x01@A\x{80}\x{81}\x{c0}\x{c1}])`, `[^\x00\x{102}]`)
+
+// Some decoders check only the final byte.
+var overlongLast = overlongTo(`\x00*[\x00@\x{80}\x{c0}]`, `\x00*([\x00\x01@A\x{80}\x{81}\x{c0}\x{c1}])`, `[\x{80}-\x{bf}]`)
 
 // overlongAlone is that where every later byte is checked, so a stray %c0 or %e0%41 behind two dots is left for a server
 // to end at.
@@ -242,6 +246,7 @@ func readingsOf(text string, step *regexp.Regexp, most int) []reading {
 		folded := fold(start.text)
 		add(folded, start.step)
 		add(cutShort(folded, overlong), start.step)
+		add(cutShort(folded, overlongLast), start.step)
 		add(cutShort(folded, overlongAlone), start.step)
 	}
 	for _, read := range append([]reading{}, reads...) {
@@ -414,6 +419,9 @@ func orMarked(found string) string {
 	}
 	if found < "\u00f5" {
 		return firstMark
+	}
+	if found < "\u00f8" {
+		return tooHighMark
 	}
 	if found < "\u00fe" {
 		return oldMark
