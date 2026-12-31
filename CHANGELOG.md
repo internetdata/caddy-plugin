@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.4 - 2026-12-31
+
+### Fixes
+
+- Check visitors when the server can strip an allowed prefix using `X-Script-Name` ([`737f2d5`](https://github.com/internetdata/caddy-plugin/commit/737f2d554b172fc9ef6a0bce61c68b10a7afcfcd))
+
 ## 1.0.3 - 2026-12-31
 
 ### Fixes
