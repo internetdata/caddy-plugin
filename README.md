@@ -10,7 +10,7 @@ Lookups go to the InternetData API. If you'd rather no visitor's address left th
 ## Getting Started
 
 1. Create a free API key, with no card, in the [InternetData console](https://app.internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=caddy-plugin).
-2. Build Caddy with the module, using [xcaddy](https://github.com/caddyserver/xcaddy):
+2. Get a Caddy with the module in it. The quickest way is to pick it on [Caddy's download page](https://caddyserver.com/download?package=github.com%2Finternetdata%2Fcaddy-plugin). On a server that already has Caddy, `caddy add-package github.com/internetdata/caddy-plugin` swaps your binary for the latest Caddy with this module and the ones you had, and then you restart it. To pin the versions, build it with [xcaddy](https://github.com/caddyserver/xcaddy):
 
 ```bash
 xcaddy build --with github.com/internetdata/caddy-plugin@v1.0.1
