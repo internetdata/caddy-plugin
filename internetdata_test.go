@@ -428,7 +428,7 @@ func TestPathOverrideHeaders(t *testing.T) {
 			{"remote_ip": json.RawMessage(`{"ranges":["185.65.135.9"]}`)},
 		}
 	}))
-	for i, name := range []string{"X-Original-URL", "X-Rewrite-Url", "X_Original_Url", "x.rewrite.url", "Script_Name", "Path_Info"} {
+	for i, name := range []string{"X-Original-URL", "X-Rewrite-Url", "X_Original_Url", "x.rewrite.url", "Script_Name", "Path_Info", "X-Script-Name"} {
 		req := request("/health/live", "185.65.134."+strconv.Itoa(i+1)+":1")
 		req.Header.Set(name, "/status")
 		before := a.count()

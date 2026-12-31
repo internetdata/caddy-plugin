@@ -328,7 +328,7 @@ func (h *Handler) skipped(req *http.Request) (bool, error) {
 func routesByHeader(headers http.Header) bool {
 	for name := range headers {
 		switch strings.Map(dashed, strings.ToLower(name)) {
-		case "x-original-url", "x-rewrite-url", "script-name", "path-info":
+		case "x-original-url", "x-rewrite-url", "script-name", "path-info", "x-script-name":
 			return true
 		}
 	}

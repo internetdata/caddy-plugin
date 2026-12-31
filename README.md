@@ -10,7 +10,7 @@ Lookups go to the InternetData API. If you'd rather no visitor's address left th
 ## Getting Started
 
 1. Create a free API key, with no card, in the [InternetData console](https://app.internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=caddy-plugin).
-2. Get a Caddy with the module in it. The quickest way is to pick it on [Caddy's download page](https://caddyserver.com/download?package=github.com%2Finternetdata%2Fcaddy-plugin). On a server that already has Caddy, `caddy add-package github.com/internetdata/caddy-plugin` swaps your binary for the latest Caddy with this module and the ones you had, and then you restart it. To pin the versions, build it with [xcaddy](https://github.com/caddyserver/xcaddy):
+2. Get a Caddy with the module in it. The quickest way is to pick it on [Caddy's download page](https://caddyserver.com/download?package=github.com%2Finternetdata%2Fcaddy-plugin). Set the module version to `v1.0.3` there. Leaving it at the default can give you an older build. On a server that already has Caddy, `caddy add-package github.com/internetdata/caddy-plugin` swaps your binary for the latest Caddy with this module and the ones you had, and then you restart it. To pin the versions, build it with [xcaddy](https://github.com/caddyserver/xcaddy):
 
 ```bash
 xcaddy build --with github.com/internetdata/caddy-plugin@v1.0.3
@@ -130,7 +130,7 @@ internetdata {
 
 The directive runs before `redir`, `rewrite` and `try_files`, so a path here is the one the visitor asked for. A path that a server behind Caddy could read as another one, such as `/webhooks/..%252fadmin`, is looked up all the same. By an ending such as `*.css`, a `path_regexp`, a `not` or an `expression`, only a path written plainly is left out, so `/admin;x.css` and `/50%25.css` are looked up. Name paths from their start where you can: `*.css` also fits `/index.php/x.css`, which many servers answer as `/index.php`.
 
-A request with `X-Original-URL`, `X-Rewrite-URL`, `SCRIPT_NAME` or `PATH_INFO` can reach a different page on your server. Caddy still checks the visitor when a `skip` rule uses the path. A separate `skip client_ip` rule still applies.
+A request with `X-Original-URL`, `X-Rewrite-URL`, `X-Script-Name`, `SCRIPT_NAME` or `PATH_INFO` can reach a different page on your server. Caddy still checks the visitor when a `skip` rule uses the path. A separate `skip client_ip` rule still applies.
 
 ## Signals
 
