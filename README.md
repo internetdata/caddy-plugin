@@ -130,6 +130,8 @@ internetdata {
 
 The directive runs before `redir`, `rewrite` and `try_files`, so a path here is the one the visitor asked for. A path that a server behind Caddy could read as another one, such as `/webhooks/..%252fadmin`, is looked up all the same. By an ending such as `*.css`, a `path_regexp`, a `not` or an `expression`, only a path written plainly is left out, so `/admin;x.css` and `/50%25.css` are looked up. Name paths from their start where you can: `*.css` also fits `/index.php/x.css`, which many servers answer as `/index.php`.
 
+A request with `X-Original-URL` or `X-Rewrite-URL` can reach a different page on your server. Caddy still checks the visitor when a `skip` rule uses the path. A separate `skip client_ip` rule still applies.
+
 ## Signals
 
 | Signal | Matches | By the API | In the databases |

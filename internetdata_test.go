@@ -382,6 +382,7 @@ func TestWhoIsNotLookedUp(t *testing.T) {
 		"/health/%25u00c0%25u00c0%25u00ae%25u00c0%25u00c0%25u00ae/admin", "/health/..%E9admin",
 		"/health/.%80.%E9admin", "/health/%80..%E9admin", "/health/..%80admin",
 		"/health/%25u00c0%25ud841%25u00ae%25u00c0%25ud841%25u00ae/admin", "/health/%25u00c0%25u00ae%25u00c0%25u00ae%25ud841x",
+		"/health/%F5.%F5.%FFadmin", "/health/%25uff0e%25uff0e%25ud83d%25ude00admin", "/health/%c0%ae%c0%ae%e0%41%a1admin",
 		"/health/%E9.%E9.%FFadmin", "/health/%F8.%F8.%FFadmin", "/health/%25uff0e%25ud83d%25ude00%25uff0e/admin", "/health/%c0%ae%c0%ae%c0%c0admin",
 		"/health/%25u00ef%25ud841%25udc41%25u00bc%25u008e%25u00ef%25ud841%25udc41%25u00bc%25u008e/admin",
 		"/health/.%C2.%E9admin", "/health/%E9..%E9admin", "/health/.%E2%80.%E9admin", "/health/%80.%80.%E9admin",
@@ -399,6 +400,7 @@ func TestWhoIsNotLookedUp(t *testing.T) {
 		"/health/l%25u2019%25E9t%25E9.pdf", "/health/x%25E9y%25z%25u00e9w.pdf", "/health/d%25E9j%25E0%2520vu%2520%25u20AC%2520no%25EBl.pdf",
 		"/health/.%E9t%E9/x.pdf", "/health/%C9.%20Zola.pdf", "/health/50%25if.%20b.pdf",
 		"/health/%8A.%8A.%8Akoda.pdf", "/health/%B2.%B2.%B2%E2%E0%ED.pdf",
+		"/health/%25uD83D%25uDE00.%25uD83D%25uDE00", "/health/%25uD83D%25uDE00./x.pdf", "/health/a/.%25uD83D%25uDE00/x",
 		"/health/%C0.%C1.%C8.pdf", "/health/%C9.%C9.%C9tude.pdf",
 		"/health/%25uD83D%25uDE00.%25uD83D%25uDE00.%25uD83D%25uDE00x.pdf",
 		"/health/5%C2%A5.%20Sale.pdf", "/health/.%20notes.txt", "/health/%25u042E%25u0410%25u0420.pdf",
@@ -413,6 +415,36 @@ func TestWhoIsNotLookedUp(t *testing.T) {
 		at(target, "185.65.134."+strconv.Itoa(i+1)+":1")
 		if a.count() != i+1 {
 			t.Errorf("%s was not looked up", target)
+		}
+	}
+}
+
+func TestPathOverrideHeaders(t *testing.T) {
+	a := newAPI(t, paid)
+	handler, behind := build(t, withAPI(a, func(c *Handler) {
+		c.SkipRaw = caddyhttp.RawMatcherSets{
+			{"path": json.RawMessage(`["/health*"]`)},
+			{"remote_ip": json.RawMessage(`{"ranges":["185.65.135.9"]}`)},
+		}
+	}))
+	for i, name := range []string{"X-Original-URL", "X-Rewrite-Url", "X_Original_Url", "x.rewrite.url"} {
+		req := request("/health/live", "185.65.134."+strconv.Itoa(i+1)+":1")
+		req.Header.Set(name, "/status")
+		before := a.count()
+		behind.got = nil
+		serve(t, handler, httptest.NewRecorder(), req)
+		if a.count() != before+1 {
+			t.Errorf("no lookup with %s", name)
+		}
+		if behind.got == nil || behind.got.Header.Get(name) != "/status" {
+			t.Errorf("%s was lost", name)
+		}
+		req = request("/health/live", "185.65.135.9:1")
+		req.Header.Set(name, "/status")
+		before = a.count()
+		serve(t, handler, httptest.NewRecorder(), req)
+		if a.count() != before {
+			t.Errorf("looked up an allowed address with %s", name)
 		}
 	}
 }

@@ -310,11 +310,28 @@ func (h *Handler) skipped(req *http.Request) (bool, error) {
 			return false, err
 		}
 		// A path the server behind can read as another isn't the one the matcher read.
-		if matches && (set.path == noPath || !evasive(req.URL)) && (set.path != within || written(req.URL.Path)) {
+		if !matches {
+			continue
+		}
+		if set.path == noPath {
+			return true, nil
+		}
+		if !routesByHeader(req.Header) && !evasive(req.URL) && (set.path != within || written(req.URL.Path)) {
 			return true, nil
 		}
 	}
 	return false, nil
+}
+
+// A server behind Caddy can use one of these headers to select a different page.
+func routesByHeader(headers http.Header) bool {
+	for name := range headers {
+		switch strings.Map(dashed, strings.ToLower(name)) {
+		case "x-original-url", "x-rewrite-url":
+			return true
+		}
+	}
+	return false
 }
 
 func (h *Handler) refuse(rw http.ResponseWriter, req *http.Request, ip string, signals []string) error {
