@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.2 - 2026-12-31
+
+### Fixes
+
+- Look up more paths that a server can read as others than `skip` meant, such as `/health/%c0%ae%c0%ae%c0%c0admin` ([`791edc1`](https://github.com/internetdata/caddy-plugin/commit/791edc10da7420ea1c26586888fd84d8d222592b))
+
 ## 1.0.1 - 2026-12-30
 
 ### Fixes
