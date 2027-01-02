@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.5 - 2027-01-02
+
+### Fixes
+
+- Check the visitor at a path such as `/assets../admin` under `skip path /assets*`. A server that puts a folder in the prefix's place could open a folder beside it with no check ([`7a89984`](https://github.com/internetdata/caddy-plugin/commit/7a899840ab0ff933398ad67c01314cf494cc7050))
+
 ## 1.0.4 - 2026-12-31
 
 ### Fixes

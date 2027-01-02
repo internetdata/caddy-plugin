@@ -10,10 +10,10 @@ Lookups go to the InternetData API. If you'd rather no visitor's address left th
 ## Getting Started
 
 1. Create a free API key, with no card, in the [InternetData console](https://app.internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=caddy-plugin).
-2. Get a Caddy with the module in it. The quickest way is to pick it on [Caddy's download page](https://caddyserver.com/download?package=github.com%2Finternetdata%2Fcaddy-plugin). Set the module version to `v1.0.4` there. Leaving it at the default can give you an older build. On a server that already has Caddy, `caddy add-package github.com/internetdata/caddy-plugin` swaps your binary for the latest Caddy with this module and the ones you had, and then you restart it. To pin the versions, build it with [xcaddy](https://github.com/caddyserver/xcaddy):
+2. Get a Caddy with the module in it. The quickest way is to pick it on [Caddy's download page](https://caddyserver.com/download?package=github.com%2Finternetdata%2Fcaddy-plugin). Set the module version to `v1.0.5` there. Leaving it at the default can give you an older build. On a server that already has Caddy, `caddy add-package github.com/internetdata/caddy-plugin` swaps your binary for the latest Caddy with this module and the ones you had, and then you restart it. To pin the versions, build it with [xcaddy](https://github.com/caddyserver/xcaddy):
 
 ```bash
-xcaddy build --with github.com/internetdata/caddy-plugin@v1.0.4
+xcaddy build --with github.com/internetdata/caddy-plugin@v1.0.5
 ```
 
 3. Add the directive to a site:
@@ -37,7 +37,7 @@ With no rules, it refuses no one and only tells your app who each visitor is.
 
 ```dockerfile
 FROM caddy:2.11.9-builder AS builder
-RUN xcaddy build v2.11.9 --with github.com/internetdata/caddy-plugin@v1.0.4
+RUN xcaddy build v2.11.9 --with github.com/internetdata/caddy-plugin@v1.0.5
 
 FROM caddy:2.11.9
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy
