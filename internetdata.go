@@ -19,7 +19,7 @@ import (
 	"go.uber.org/zap"
 )
 
-const userAgent = "internetdata-caddy/1.0.5"
+const userAgent = "internetdata-caddy/1.0.6"
 
 func init() {
 	caddy.RegisterModule(Handler{})

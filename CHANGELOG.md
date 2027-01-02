@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.6 - 2027-01-02
+
+### Fixes
+
+- Check the visitor at more spellings of a path out of `/assets`, such as `/assets/img..%E9/admin` and `/assets/img..%00x` ([`3527afb`](https://github.com/internetdata/caddy-plugin/commit/3527afb3d20d5cc173ebf661b9e1139e930071e9))
+
 ## 1.0.5 - 2027-01-02
 
 ### Fixes
