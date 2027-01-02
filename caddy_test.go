@@ -261,7 +261,7 @@ func TestCaddySkips(t *testing.T) {
 		api_key k
 		base_url %s
 		block vpn
-		skip path /webhooks/* /health
+		skip path /webhooks/* /health /assets*
 		skip {
 			method POST
 			path /forms/*
@@ -277,7 +277,10 @@ func TestCaddySkips(t *testing.T) {
 	}
 	rewrite /webhooks/* /index.php
 	respond {http.request.header.X-InternetData-Country}.`, a.URL))
-	for path, want := range map[string]int{"/webhooks/a": 200, "/health": 200, "/": 403, "/forms/a": 403, "/webhooks/..%2Fadmin": 403,
+	for path, want := range map[string]int{"/webhooks/a": 200, "/health": 200, "/": 403,
+		"/assets": 200, "/assets/a.png": 200, "/assets-v2/a": 200, "/assets../admin": 403, "/Assets%2e%2e/admin": 403, "/assets%252e%252e/admin": 403,
+		"//assets../admin": 403, "/assets-v2../admin": 403, "/webhooks/v1../admin": 403, "/webhooks/hm..%20a.txt": 200,
+		"/forms/a": 403, "/webhooks/..%2Fadmin": 403,
 		"/webhooks/%252e%252e/admin": 403, "/healthy": 403, "/a.css": 200, "/webhooks/a;v=1": 200, "/webhooks/a%23b": 200, "/50%25.css": 403, "/caf%C3%A9.css": 200, "/open/a": 200, "/open/admin;x/a": 403, "/a.js": 200, "/admin;x.js": 403,
 		"/admin%25253Bx.css": 403, "/admin%25u003Bx.css": 403, "/admin%EF%BC%9Bx.css": 403, "/admin;x.css": 403,
 		"/admin%3Bx.css": 403, "/admin%253Bx.css": 403, "/admin%00.css": 403, "/admin%3F.css": 403} {
